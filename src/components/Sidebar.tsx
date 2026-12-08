@@ -4,7 +4,6 @@ import {
   Mail,
   MapPin,
   BarChart3,
-  Printer,
   Trash2,
   Plus,
   Download,
@@ -16,8 +15,6 @@ import {
   Sparkles,
   ChevronDown,
   ChevronRight,
-  Sun,
-  Moon,
   FileSpreadsheet,
   Compass,
   FileUp,
@@ -28,6 +25,7 @@ import {
   Flame,
   Scissors,
   Paintbrush,
+  Pencil,
   Zap
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
@@ -64,13 +62,13 @@ interface SidebarProps {
   onDeleteAllHelpers?: () => Promise<void>;
   activeStampHelperId?: string | null;
   onSelectStampHelper?: (id: string | null) => void;
-  theme: 'dark' | 'light';
-  onToggleTheme: () => void;
   candleSpacing?: number;
   candleBuffer?: number;
   onUpdateCandleConfig?: (spacing: number, buffer: number) => Promise<void>;
   mobileOpen?: boolean;
   onCloseMobile?: () => void;
+  capturePanel?: React.ReactNode;
+  onShowMap?: () => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -79,7 +77,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   streets,
   selectedSectionId,
   onSelectSection,
-  onFocusSection,
+  onFocusSection: focusSection,
   onUpdateSectionHelper,
   onDeleteSection,
   onAddHelper,
@@ -98,16 +96,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onOpenHelperImport,
   onDeleteAllHelpers,
   activeStampHelperId,
-  onSelectStampHelper,
-  theme,
-  onToggleTheme,
+  onSelectStampHelper: selectStampHelper,
   candleSpacing = 2.0,
   candleBuffer = 10,
   onUpdateCandleConfig,
   mobileOpen = false,
-  onCloseMobile
+  onCloseMobile,
+  capturePanel,
+  onShowMap
 }) => {
-  const [activeTab, setActiveTab] = useState<'workflow' | 'sections' | 'distribute' | 'helpers' | 'stats'>('workflow');
+  const [activeTab, setActiveTab] = useState<'workflow' | 'capture' | 'sections' | 'distribute' | 'helpers' | 'stats'>('workflow');
+  const onFocusSection = focusSection ? (id: string) => { focusSection(id); onShowMap?.(); } : undefined;
+  const onSelectStampHelper = selectStampHelper ? (id: string | null) => { selectStampHelper(id); if (id) onShowMap?.(); } : undefined;
 
   // Filter & Search
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -247,8 +247,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
     }
 
     const confMsg = onlyUnassigned
-      ? `Möchtest du alle ${targetSections.length} offenen Abschnitte automatisch und fair auf die Helfer verteilen?`
-      : `Möchtest du ALLE ${targetSections.length} Abschnitte neu, fair und straßenweise auf die Helfer verteilen?`;
+      ? `Möchten Sie alle ${targetSections.length} offenen Abschnitte automatisch und fair auf die Helfer verteilen?`
+      : `Möchten Sie ALLE ${targetSections.length} Abschnitte neu, fair und straßenweise auf die Helfer verteilen?`;
 
     if (!confirm(confMsg)) return;
 
@@ -294,10 +294,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
         zIndex: 20
       }}
     >
-      {/* HEADER */}
+      {/* Compact planning summary; global actions live in the app header. */}
       <div
         style={{
-          padding: '16px 20px',
+          padding: '12px 16px',
           borderBottom: '1px solid var(--border-subtle)',
           background: 'var(--bg-secondary)',
           display: 'flex',
@@ -305,65 +305,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
           gap: 10
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span style={{ fontSize: 20 }}>🕯️</span>
-              <h1 style={{ fontSize: 18, fontWeight: 800, color: 'var(--text-main)', letterSpacing: '-0.02em' }}>
-                Lichternacht Streckenplaner
-              </h1>
-            </div>
-            <div style={{ fontSize: 12, color: 'var(--accent-gold)', fontWeight: 600, marginTop: 2 }}>
-              Bechhofen a.d. Heide (PLZ 91572)
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <button
-              type="button"
-              className="mobile-sidebar-close"
-              onClick={onCloseMobile}
-              aria-label="Planungsmenü schließen"
-            >
-              <X size={18} />
-            </button>
-            <button
-              onClick={onToggleTheme}
-              title={theme === 'dark' ? 'Helles Design aktivieren' : 'Dunkles Design aktivieren'}
-              style={{
-                background: 'transparent',
-                border: '1px solid var(--border-subtle)',
-                color: 'var(--text-main)',
-                padding: '7px 8px',
-                borderRadius: 'var(--radius-sm)',
-                cursor: 'pointer'
-              }}
-            >
-              {theme === 'dark' ? <Sun size={16} color="var(--accent-gold)" /> : <Moon size={16} />}
-            </button>
-
-            <button
-              onClick={onOpenPrintView}
-              title="Druckansicht öffnen (A4 / PDF)"
-              style={{
-                background: 'var(--accent-gold)',
-                color: '#0F172A',
-                border: 'none',
-                padding: '7px 12px',
-                borderRadius: 'var(--radius-sm)',
-                fontWeight: 700,
-                fontSize: 12,
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6,
-                boxShadow: 'var(--shadow-sm)'
-              }}
-            >
-              <Printer size={15} />
-              <span className="sidebar-print-label">Druckansicht</span>
-            </button>
-          </div>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+          <strong style={{ fontSize: 13, color: 'var(--text-main)' }}>Ihre Planung</strong>
+          <button type="button" className="mobile-sidebar-close" onClick={onCloseMobile} aria-label="Zur Karte wechseln"><X size={18} /></button>
         </div>
 
         {/* Quick KPI Counters */}
@@ -386,103 +330,23 @@ export const Sidebar: React.FC<SidebarProps> = ({
       </div>
 
       {/* TABS NAVIGATION */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(5, 1fr)',
-          borderBottom: '1px solid var(--border-subtle)',
-          background: 'var(--bg-secondary)'
-        }}
-      >
-        <button
-          onClick={() => setActiveTab('workflow')}
-          style={{
-            padding: '10px 4px', fontSize: 12, fontWeight: 700, border: 'none',
-            borderBottom: activeTab === 'workflow' ? '2px solid var(--accent-gold)' : '2px solid transparent',
-            background: 'transparent', color: activeTab === 'workflow' ? 'var(--accent-gold)' : 'var(--text-muted)',
-            cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5
-          }}
-        >
-          <ClipboardList size={15} /> Start
-        </button>
-        <button
-          onClick={() => setActiveTab('sections')}
-          style={{
-            padding: '10px 4px',
-            fontSize: 12,
-            fontWeight: 700,
-            border: 'none',
-            borderBottom: activeTab === 'sections' ? '2px solid var(--accent-gold)' : '2px solid transparent',
-            background: 'transparent',
-            color: activeTab === 'sections' ? 'var(--accent-gold)' : 'var(--text-muted)',
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 6
-          }}
-        >
-          <MapPin size={15} />
-          Karte
-        </button>
-
-        <button
-          onClick={() => setActiveTab('distribute')}
-          style={{
-            padding: '10px 3px', fontSize: 11, fontWeight: 700, border: 'none',
-            borderBottom: activeTab === 'distribute' ? '2px solid var(--accent-gold)' : '2px solid transparent',
-            background: 'transparent', color: activeTab === 'distribute' ? 'var(--accent-gold)' : 'var(--text-muted)',
-            cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4
-          }}
-        >
-          <Zap size={14} /> Verteilen
-        </button>
-
-        <button
-          onClick={() => setActiveTab('helpers')}
-          style={{
-            padding: '10px 4px',
-            fontSize: 12,
-            fontWeight: 700,
-            border: 'none',
-            borderBottom: activeTab === 'helpers' ? '2px solid var(--accent-gold)' : '2px solid transparent',
-            background: 'transparent',
-            color: activeTab === 'helpers' ? 'var(--accent-gold)' : 'var(--text-muted)',
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 6
-          }}
-        >
-          <Users size={15} />
-          Helfer
-        </button>
-
-        <button
-          onClick={() => setActiveTab('stats')}
-          style={{
-            padding: '10px 4px',
-            fontSize: 12,
-            fontWeight: 700,
-            border: 'none',
-            borderBottom: activeTab === 'stats' ? '2px solid var(--accent-gold)' : '2px solid transparent',
-            background: 'transparent',
-            color: activeTab === 'stats' ? 'var(--accent-gold)' : 'var(--text-muted)',
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 6
-          }}
-        >
-          <BarChart3 size={15} />
-          Prüfen
-        </button>
-      </div>
+      <nav className="planner-sidebar-tabs" aria-label="Planungsbereiche" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 4, padding: 8, borderBottom: '1px solid var(--border-subtle)', background: 'var(--bg-secondary)' }}>
+        {([
+          ['workflow', 'Start', ClipboardList],
+          ['capture', 'Erfassen', Scissors],
+          ['sections', 'Abschnitte', MapPin],
+          ['distribute', 'Verteilen', Zap],
+          ['helpers', 'Helfer', Users],
+          ['stats', 'Prüfen', BarChart3]
+        ] as const).map(([id, label, Icon]) => <button key={id} type="button" onClick={() => setActiveTab(id)} aria-current={activeTab === id ? 'page' : undefined}
+          style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 44, padding: '9px 5px', border: activeTab === id ? '1px solid var(--accent-gold)' : '1px solid transparent', borderRadius: 6, background: activeTab === id ? 'var(--accent-gold-glow)' : 'transparent', color: activeTab === id ? 'var(--accent-gold)' : 'var(--text-muted)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
+          <Icon size={15} />{label}
+        </button>)}
+      </nav>
 
       {/* TAB CONTENT CONTAINER */}
-      <div style={{ flex: 1, overflowY: 'auto', padding: 16 }}>
+      <div className="sidebar-content" style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: 16 }}>
+        <div hidden={activeTab !== 'capture'} aria-label="Straßen und Wege erfassen">{capturePanel}</div>
         {activeTab === 'workflow' && (() => {
           const nextStep = importedStationCount === 0 ? 1 : sections.length === 0 ? 2 : unassignedSections.length > 0 ? 3 : 4;
           const steps = [
@@ -495,8 +359,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
             {
               number: 2, title: 'Straßen erfassen',
               detail: sections.length ? `${streets.length} Straßen · ${sections.length} Abschnitte gespeichert` : 'Straßen auf der Karte wählen, zerschneiden und speichern',
-              action: 'Abschnitte ansehen', complete: sections.length > 0,
-              onClick: () => setActiveTab('sections')
+              action: 'Erfassung öffnen', complete: sections.length > 0,
+              onClick: () => setActiveTab('capture')
             },
             {
               number: 3, title: 'Nähegerecht verteilen',
@@ -524,8 +388,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
           return (
             <div>
               <div style={{ padding: '12px 14px', borderRadius: 'var(--radius-md)', background: 'linear-gradient(135deg, rgba(245,158,11,.18), rgba(56,189,248,.1))', border: '1px solid rgba(245,158,11,.35)', marginBottom: 14 }}>
-                <div style={{ fontWeight: 800, color: 'var(--text-main)', fontSize: 15 }}>Dein Planungsablauf</div>
-                <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>Starte mit Schritt {nextStep}. Jede Arbeitsphase hat ihren eigenen Bereich.</div>
+                <div style={{ fontWeight: 800, color: 'var(--text-main)', fontSize: 15 }}>Ihr Planungsablauf</div>
+                <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>Beginnen Sie mit Schritt {nextStep}. Jede Arbeitsphase hat ihren eigenen Bereich.</div>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
                 {steps.map(step => {
@@ -543,7 +407,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 })}
               </div>
               <div style={{ marginTop: 14, padding: '10px 12px', borderRadius: 'var(--radius-sm)', background: 'var(--bg-input)', color: 'var(--text-muted)', fontSize: 11, lineHeight: 1.4 }}>
-                <b style={{ color: 'var(--text-main)' }}>Kurz erklärt:</b> Karte = Abschnitte bearbeiten, Verteilen = Zuweisungen, Helfer = Stations- und Kontaktdaten, Prüfen = Fairness und offene Punkte.
+                <b style={{ color: 'var(--text-main)' }}>Kurz erklärt:</b> Erfassen = Straßen und Wege anlegen, Abschnitte = vorhandene Strecken bearbeiten, Verteilen = Zuweisungen, Helfer = Stations- und Kontaktdaten, Prüfen = Fairness und offene Punkte.
               </div>
             </div>
           );
@@ -1023,7 +887,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
               <div style={{ padding: 13, borderRadius: 'var(--radius-md)', background: 'var(--bg-card)', border: '1px solid var(--border-subtle)' }}>
                 <div style={{ fontWeight: 800, fontSize: 13, color: 'var(--text-main)' }}>3. Abschnittslänge anpassen</div>
-                <p style={{ margin: '4px 0 10px', fontSize: 11, lineHeight: 1.4, color: 'var(--text-muted)' }}>Für freie Straßen kannst du 40 m, 50 m oder 60 m festlegen. Bereits besprochene Zuweisungen bleiben sichtbar.</p>
+                <p style={{ margin: '4px 0 10px', fontSize: 11, lineHeight: 1.4, color: 'var(--text-muted)' }}>Für freie Straßen können Sie 40 m, 50 m oder 60 m festlegen. Bereits besprochene Zuweisungen bleiben sichtbar.</p>
                 <button type="button" disabled={!sections.length || !onOpenRedistributeModal} onClick={onOpenRedistributeModal} style={{ width: '100%', border: 0, borderRadius: 6, padding: '8px 10px', background: 'var(--accent-gold)', color: '#172033', fontSize: 12, fontWeight: 800, cursor: !sections.length || !onOpenRedistributeModal ? 'not-allowed' : 'pointer', opacity: !sections.length || !onOpenRedistributeModal ? .55 : 1 }}>
                   Abschnittslänge einstellen
                 </button>
@@ -1136,7 +1000,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   <button
                     type="button"
                     onClick={async () => {
-                      if (window.confirm(`⚠️ Achtung:\nMöchtest du wirklich alle ${helpers.length} Helfer löschen?\n\nAlle bestehenden Zuweisungen zu Straßenabschnitten werden aufgehoben.`)) {
+                      if (window.confirm(`⚠️ Achtung:\nMöchten Sie wirklich alle ${helpers.length} Helfer löschen?\n\nAlle bestehenden Zuweisungen zu Straßenabschnitten werden aufgehoben.`)) {
                         await onDeleteAllHelpers();
                       }
                     }}
@@ -1198,7 +1062,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </form>
 
             <div style={{ fontSize: 11, color: 'var(--text-light)', marginBottom: 10 }}>
-              Klicken Sie auf einen Helfernamen oder den Stift, um Name und E-Mail-Adressen zu bearbeiten.
+              Klicken Sie auf einen Helfernamen oder „Bearbeiten“, um Name und E-Mail-Adressen zu ändern.
             </div>
 
             {/* Helpers List */}
@@ -1226,82 +1090,88 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 return (
                   <div
                     key={h.id}
+                    className="helper-list-card"
                     style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      padding: '7px 10px',
+                      display: 'grid',
+                      gap: 8,
+                      minWidth: 0,
+                      padding: '10px 12px',
                       borderRadius: 'var(--radius-sm)',
                       background: 'var(--bg-card)',
-                      border: '1px solid var(--border-subtle)',
+                      border: activeStampHelperId === h.id ? '1px solid var(--accent-gold)' : '1px solid var(--border-subtle)',
                       fontSize: 12
                     }}
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span style={{ width: 8, height: 8, borderRadius: '50%', background: h.color || '#3B82F6' }} />
-                      <span
-                        style={{ fontWeight: 600, color: 'var(--text-main)', cursor: 'pointer' }}
-                        onClick={() => {
-                          setEditingHelperId(h.id);
-                        }}
-                        title="Klicken zum Bearbeiten von Name und E-Mail-Adressen"
-                      >
-                        {h.name}
-                      </span>
+                    <button type="button" onClick={() => setEditingHelperId(h.id)}
+                      title="Name und E-Mail-Adressen bearbeiten"
+                      style={{ width: '100%', minWidth: 0, minHeight: 44, padding: 0, display: 'flex', alignItems: 'center', gap: 8, background: 'transparent', border: 0, color: 'var(--text-main)', cursor: 'pointer', textAlign: 'left', font: 'inherit', fontWeight: 800, lineHeight: 1.4 }}>
+                      <span style={{ width: 9, height: 9, flexShrink: 0, borderRadius: '50%', background: h.color || '#3B82F6' }} />
+                      <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{h.name}</span>
+                    </button>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '3px 10px', fontSize: 11, color: 'var(--text-muted)' }}>
+                      <strong style={{ color: assignedMeters > 0 ? 'var(--accent-gold)' : 'var(--text-light)' }}>{assignedMeters} m</strong>
+                      <span>{assigned.length} Abschnitt{assigned.length === 1 ? '' : 'e'}</span>
+                      {assignedMeters > 0 && <span>ca. {Math.max(1, Math.round(assignedMeters / candleSpacing))} Lichter</span>}
                     </div>
-
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span style={{ fontSize: 11, fontWeight: 700, color: assignedMeters > 0 ? 'var(--accent-gold)' : 'var(--text-light)' }}>
-                        {assignedMeters > 0 ? `${assignedMeters} m (~${Math.max(1, Math.round(assignedMeters / candleSpacing))} 🕯️)` : '0 m'}
-                      </span>
-
+                    {h.email && <div style={{ minWidth: 0, fontSize: 11, lineHeight: 1.4, overflowWrap: 'anywhere', color: 'var(--text-muted)' }}>{h.email}</div>}
+                    <div className="helper-list-actions" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'stretch', gap: 6, paddingTop: 8, borderTop: '1px solid var(--border-subtle)' }}>
                       <button type="button" onClick={() => setMailHelper(h)} disabled={!h.email}
                         title={h.email ? `E-Mail an ${h.name} senden` : 'Keine E-Mail-Adresse hinterlegt'}
                         aria-label={`E-Mail an ${h.name} senden`}
-                        style={{ background: 'transparent', border: '1px solid var(--border-subtle)', color: 'var(--accent-gold)', borderRadius: 4, padding: 5, cursor: h.email ? 'pointer' : 'not-allowed', opacity: h.email ? 1 : 0.4 }}>
-                        <Mail size={14} />
+                        style={{ display: 'inline-flex', flex: '1 1 auto', alignItems: 'center', justifyContent: 'center', gap: 5, minHeight: 44, background: 'var(--bg-input)', border: '1px solid var(--border-subtle)', color: 'var(--accent-gold)', borderRadius: 5, padding: '7px 9px', fontSize: 11, fontWeight: 700, cursor: h.email ? 'pointer' : 'not-allowed', opacity: h.email ? 1 : 0.4 }}>
+                        <Mail size={14} /> Mail
                       </button>
                       {onSelectStampHelper && (
                         <button
                           type="button"
                           onClick={() => onSelectStampHelper(activeStampHelperId === h.id ? null : h.id)}
+                          aria-pressed={activeStampHelperId === h.id}
                           title={activeStampHelperId === h.id ? "Kartenansicht für diesen Helfer schließen" : `Zeigt die Abschnitte von ${h.name} auf der Karte`}
                           style={{
                             background: activeStampHelperId === h.id ? 'var(--accent-gold)' : 'rgba(255, 255, 255, 0.06)',
                             border: activeStampHelperId === h.id ? '1px solid var(--accent-gold)' : '1px solid var(--border-subtle)',
                             color: activeStampHelperId === h.id ? '#0F172A' : 'var(--text-muted)',
-                            padding: '3px 6px',
-                            borderRadius: 4,
-                            fontSize: 10,
+                            padding: '7px 9px',
+                            borderRadius: 5,
+                            fontSize: 11,
                             fontWeight: 700,
                             cursor: 'pointer',
-                            display: 'flex',
+                            display: 'inline-flex',
+                            flex: '1 1 auto',
+                            minHeight: 44,
                             alignItems: 'center',
-                            gap: 3
+                            justifyContent: 'center',
+                            gap: 5
                           }}
                         >
-                          <MapPin size={11} />
-                          {activeStampHelperId === h.id ? 'Auf Karte' : 'Zeigen'}
+                          <MapPin size={14} /> Auf Karte
                         </button>
                       )}
 
                       <button
+                        type="button"
                         onClick={() => {
                           setEditingHelperId(h.id);
                         }}
                         style={{
-                          background: 'transparent',
-                          border: 'none',
-                          color: 'var(--text-light)',
+                          display: 'inline-flex', flex: '1 1 auto', minHeight: 44, alignItems: 'center', justifyContent: 'center', gap: 5,
+                          background: 'var(--bg-input)',
+                          border: '1px solid var(--border-subtle)',
+                          borderRadius: 5,
+                          color: 'var(--text-main)',
                           fontSize: 11,
+                          fontWeight: 700,
                           cursor: 'pointer',
-                          padding: '2px 4px'
+                          padding: '7px 9px'
                         }}
                       >
-                        ✎
+                        <Pencil size={14} /> Bearbeiten
                       </button>
 
                       <button
+                        type="button"
+                        aria-label={`Helfer ${h.name} löschen`}
+                        title={`Helfer ${h.name} löschen`}
                         onClick={() => {
                           if (confirm(`Helfer "${h.name}" löschen? Zugewiesene Abschnitte werden wieder frei.`)) {
                             onDeleteHelper(h.id);
@@ -1312,12 +1182,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
                           border: 'none',
                           color: 'var(--text-light)',
                           cursor: 'pointer',
-                          padding: 2
+                          padding: 8,
+                          minWidth: 44,
+                          minHeight: 44,
+                          borderRadius: 5,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center'
                         }}
                         onMouseEnter={e => (e.currentTarget.style.color = '#EF4444')}
                         onMouseLeave={e => (e.currentTarget.style.color = 'var(--text-light)')}
                       >
-                        <Trash2 size={13} />
+                        <Trash2 size={15} />
                       </button>
                     </div>
                   </div>
@@ -1333,7 +1209,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <SectionOverlapCheck sections={sections} onSelect={id => { onSelectSection(id); onFocusSection?.(id); }} />
             <div style={{ padding: '11px 13px', borderRadius: 'var(--radius-md)', background: 'rgba(56,189,248,.09)', border: '1px solid rgba(56,189,248,.28)', marginBottom: 14 }}>
               <div style={{ fontWeight: 800, color: 'var(--text-main)', fontSize: 14 }}>Prüfen & nachbessern</div>
-              <div style={{ marginTop: 3, color: 'var(--text-muted)', fontSize: 11, lineHeight: 1.4 }}>Klicke einen Helfer oder Abschnitt an, um ihn auf der Karte hervorzuheben. Offene und unfaire Bereiche werden hier zuerst sichtbar.</div>
+              <div style={{ marginTop: 3, color: 'var(--text-muted)', fontSize: 11, lineHeight: 1.4 }}>Klicken Sie einen Helfer oder Abschnitt an, um ihn auf der Karte hervorzuheben. Offene und unfaire Bereiche werden hier zuerst sichtbar.</div>
             </div>
 
             <div style={{ background: 'var(--bg-secondary)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-sm)', marginBottom: 16, overflow: 'hidden' }}>
@@ -1441,7 +1317,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <p style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 12, lineHeight: 1.4 }}>
                   Aktuell: <b>{sections.length} Abschnitte</b> auf <b>{totalMeters.toLocaleString('de-DE')} m</b>.
                   <br />
-                  Stelle z. B. 40 m, 50 m oder 60 m ein und sieh sofort, wie viele freie Abschnitte entstehen. Die Zuordnung bleibt zunächst offen.
+                  Stellen Sie z. B. 40 m, 50 m oder 60 m ein und sehen Sie sofort, wie viele freie Abschnitte entstehen. Die Zuordnung bleibt zunächst offen.
                 </p>
                 <button
                   type="button"

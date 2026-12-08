@@ -9,13 +9,14 @@ import { AdminSettingsModal } from './components/AdminSettingsModal';
 import { SetPasswordScreen } from './components/SetPasswordScreen';
 import { ProfileModal } from './components/ProfileModal';
 import { PasswordInput } from './components/PasswordInput';
+import { SectionInspector } from './components/SectionInspector';
 
 const MapComponent = lazy(() => import('./components/MapComponent').then(module => ({ default: module.MapComponent })));
 const PrintView = lazy(() => import('./components/PrintView').then(module => ({ default: module.PrintView })));
 const ExcelImportModal = lazy(() => import('./components/ExcelImportModal').then(module => ({ default: module.ExcelImportModal })));
 import { api, type Section, type Helper, type Street, type AuthUser, type PublicHelperInfo } from './utils/api';
 import { splitSectionAtPoint, splitSectionInHalf, type GeneratedSection } from './utils/geo';
-import { Check, X, UserRound, ChevronDown, Menu, Wrench, Mail, Trash2, Copy, Send, Pencil, Database, Undo2, Wifi } from 'lucide-react';
+import { Check, X, UserRound, ChevronDown, Menu, Printer, Sun, Moon, Mail, Trash2, Copy, Send, Pencil, Undo2 } from 'lucide-react';
 import * as turf from '@turf/turf';
 
 export const App: React.FC = () => {
@@ -32,8 +33,16 @@ export const App: React.FC = () => {
   const [loginError, setLoginError] = useState<string | null>(null);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
+  useEffect(() => {
+    if (!isAccountMenuOpen) return;
+    const dismiss = (event: PointerEvent) => { if (!(event.target as Element)?.closest('.app-user-menu')) setIsAccountMenuOpen(false); };
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') setIsAccountMenuOpen(false); };
+    document.addEventListener('pointerdown', dismiss);
+    document.addEventListener('keydown', escape);
+    return () => { document.removeEventListener('pointerdown', dismiss); document.removeEventListener('keydown', escape); };
+  }, [isAccountMenuOpen]);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
-  const [isMobileCaptureOpen, setIsMobileCaptureOpen] = useState(false);
+  const [mapControlsTarget, setMapControlsTarget] = useState<HTMLDivElement | null>(null);
   const [isUserManagementOpen, setIsUserManagementOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isAdminSettingsOpen, setIsAdminSettingsOpen] = useState(false);
@@ -94,7 +103,6 @@ export const App: React.FC = () => {
 
   // Helfer-Finder: zeigt auf der Karte die zugehörigen Abschnitte an.
   const [activeStampHelperId, setActiveStampHelperId] = useState<string | null>(null);
-  const [autoAdvanceStamp, setAutoAdvanceStamp] = useState<boolean>(true);
 
   const handleUpdateCandleConfig = async (spacing: number, buffer: number) => {
     setCandleSpacing(spacing);
@@ -120,7 +128,7 @@ export const App: React.FC = () => {
   };
 
   // Database status & multi-PC network access
-  const [dbStatus, setDbStatus] = useState<{
+  const [, setDbStatus] = useState<{
     online: boolean;
     networkIps: string[];
     helpersCount: number;
@@ -141,7 +149,6 @@ export const App: React.FC = () => {
     const timer = window.setTimeout(() => setLiveNotice(''), 6000);
     return () => window.clearTimeout(timer);
   }, [liveNotice]);
-  const [copiedUrl, setCopiedUrl] = useState<boolean>(false);
   const [lastAssignmentUndo, setLastAssignmentUndo] = useState<{
     label: string;
     assignments: Array<{ sectionId: string; helperId: string | null; helperName: string | null }>;
@@ -452,7 +459,7 @@ export const App: React.FC = () => {
   };
 
   const handleFocusSection = (sectionId: string) => {
-    setSelectedSectionId(sectionId);
+    if (handleSelectSection(sectionId) === false) return;
     setFocusSectionRequest({ id: sectionId, nonce: Date.now() });
   };
 
@@ -873,7 +880,8 @@ export const App: React.FC = () => {
       });
     } catch (err) {
       console.error('Update section helper error:', err);
-      loadData(); // Revert on error
+      await loadData();
+      throw err; // Keep failed edits visible in the inspector.
     }
   };
 
@@ -883,7 +891,8 @@ export const App: React.FC = () => {
       await api.updateSection(sectionId, { lighting_side: lightingSide });
     } catch (err) {
       console.error('Update section lighting side error:', err);
-      loadData();
+      await loadData();
+      throw err;
     }
   };
 
@@ -893,7 +902,8 @@ export const App: React.FC = () => {
       await api.updateSection(sectionId, { notes });
     } catch (err) {
       console.error('Update section notes error:', err);
-      loadData();
+      await loadData();
+      throw err;
     }
   };
 
@@ -1114,7 +1124,7 @@ export const App: React.FC = () => {
 
   if (publicToken) {
     if (publicHelperInfo) return <PublicHelperPage info={publicHelperInfo} notice={liveNotice} />;
-    return <main className="auth-screen"><section className="auth-card"><p className="auth-kicker">LICHTERNACHT BECHHOFEN</p><h1>Helfer-Information</h1><p>{publicHelperError || 'Dein persönlicher Bereich wird geladen …'}</p></section></main>;
+    return <main className="auth-screen"><section className="auth-card"><p className="auth-kicker">LICHTERNACHT BECHHOFEN</p><h1>Helfer-Information</h1><p>{publicHelperError || 'Ihr persönlicher Bereich wird geladen …'}</p></section></main>;
   }
 
   if (authState !== 'authenticated') {
@@ -1137,18 +1147,26 @@ export const App: React.FC = () => {
     );
   }
 
+  const handleSelectSection = (id: string | null) => {
+    if (id !== selectedSectionId && document.querySelector('[data-section-dirty="true"]') && !window.confirm('Die Notiz ist noch nicht gespeichert. Eingabe verwerfen und den Abschnitt wechseln?')) return false;
+    setSelectedSectionId(id);
+    return true;
+  };
+  const closePlanningPanel = () => {
+    setIsMobileSidebarOpen(false);
+    if (window.matchMedia('(max-width: 900px)').matches) window.requestAnimationFrame(() => mapControlsTarget?.querySelector<HTMLElement>('select')?.focus());
+  };
+
   return (
-    <div className="planner-shell" style={{ display: 'flex', width: '100vw', height: '100vh', overflow: 'hidden' }}>
-      <button
-        type="button"
-        className="no-print mobile-admin-toggle"
-        onClick={() => setIsMobileSidebarOpen(true)}
-        aria-label="Planungsmenü öffnen"
-      >
-        <Menu size={20} /> <span>Planung</span>
-      </button>
+    <div className="planner-shell">
+      <header className="planner-header no-print">
+        <button type="button" className="planner-menu-button" onClick={() => setIsMobileSidebarOpen(open => !open)} aria-expanded={isMobileSidebarOpen} aria-label="Planungsmenü öffnen"><Menu size={20} /><span>Planung</span></button>
+        <div className="planner-brand"><span aria-hidden="true">🕯️</span><div><h1>{eventName}</h1><p>Streckenplanung · {eventLocation}</p></div></div>
+        <div className="planner-header-actions">
+          <button type="button" onClick={handleToggleTheme} title={theme === 'dark' ? 'Helles Design' : 'Dunkles Design'} aria-label="Farbschema wechseln">{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</button>
+          <button type="button" className="planner-print-button" aria-label="Drucken und PDF erstellen" title="Druckansicht öffnen" onClick={() => setIsPrintOpen(true)}><Printer size={17} /><span>Drucken & PDF</span></button>
       <div className="no-print app-user-menu">
-        <button className="app-user-toggle" onClick={() => setIsAccountMenuOpen(open => !open)}>
+        <button className="app-user-toggle" aria-label="Benutzerkonto und Einstellungen" aria-expanded={isAccountMenuOpen} onClick={() => setIsAccountMenuOpen(open => !open)}>
           <UserRound size={15} /><span>{currentUser?.display_name}</span><ChevronDown size={14} />
         </button>
         {isAccountMenuOpen && <div className="app-user-popover">
@@ -1161,13 +1179,37 @@ export const App: React.FC = () => {
           <button className="logout" onClick={handleLogout}>Abmelden</button>
         </div>}
       </div>
+        </div>
+      </header>
+      <div className="planner-body">
       {/* SIDEBAR */}
       <Sidebar
+        capturePanel={<CapturePanel
+            streetSearchArea={streetSearchArea}
+            onPreviewGenerated={handlePreviewGenerated}
+            onClearPreview={handleClearPreview}
+            previewSections={previewSections}
+            onRemovePreviewSection={handleRemovePreviewSection}
+            focusedPreviewId={focusedPreviewId}
+            onFocusPreviewSection={setFocusedPreviewId}
+            onSavePreview={handleSavePreview}
+            isSaving={isSaving}
+            captureMode={captureMode}
+            setCaptureMode={mode => {
+              setCaptureMode(mode);
+              if (mode !== 'none') {
+                setIsMobileSidebarOpen(false);
+                window.requestAnimationFrame(() => mapControlsTarget?.querySelector<HTMLElement>('.map-task-bar')?.focus());
+              }
+            }}
+            segmentPoints={segmentPoints}
+            setSegmentPoints={setSegmentPoints}
+          />}
         sections={sections}
         helpers={helpers}
         streets={streets}
         selectedSectionId={selectedSectionId}
-        onSelectSection={setSelectedSectionId}
+        onSelectSection={handleSelectSection}
         onFocusSection={handleFocusSection}
         onUpdateSectionHelper={handleUpdateSectionHelper}
         onDeleteSection={handleDeleteSection}
@@ -1192,40 +1234,22 @@ export const App: React.FC = () => {
         }}
         onOpenHelperImport={handleOpenHelperImport}
         onDeleteAllHelpers={handleDeleteAllHelpers}
-        theme={theme}
-        onToggleTheme={handleToggleTheme}
         candleSpacing={candleSpacing}
         candleBuffer={candleBuffer}
         onUpdateCandleConfig={handleUpdateCandleConfig}
         mobileOpen={isMobileSidebarOpen}
-        onCloseMobile={() => setIsMobileSidebarOpen(false)}
+        onShowMap={closePlanningPanel}
+        onCloseMobile={closePlanningPanel}
       />
       {isMobileSidebarOpen && <button type="button" className="no-print mobile-sidebar-scrim" aria-label="Planungsmenü schließen" onClick={() => setIsMobileSidebarOpen(false)} />}
 
-      {/* MAP & CAPTURE AREA */}
-      <main className="planner-map-workspace" style={{ flex: 1, minWidth: 0, position: 'relative', height: '100%' }}>
-        <button
-          type="button"
-          className="no-print mobile-map-tools-toggle"
-          onClick={() => setIsMobileCaptureOpen(open => !open)}
-          aria-expanded={isMobileCaptureOpen}
-        >
-          <Wrench size={17} /> {isMobileCaptureOpen ? 'Karte' : 'Werkzeuge'}
-        </button>
-        {/* Floating Capture Panel */}
-        <div
-          className={`no-print capture-panel-wrapper${isMobileCaptureOpen ? ' mobile-capture-open' : ''}`}
-          style={{
-            position: 'absolute',
-            top: 16,
-            left: 16,
-            zIndex: 1000,
-            width: 350,
-            maxHeight: 'calc(100vh - 32px)',
-            overflowY: 'auto'
-          }}
-        >
-          <div className="capture-undo-toolbar" aria-label="Änderungen rückgängig machen">
+      <main className="planner-map-workspace">
+        <div className="workspace-map-toolbar no-print" ref={setMapControlsTarget} />
+        <div className="workspace-status no-print">
+          {liveNotice && <div role="status">{liveNotice}<button type="button" aria-label="Hinweis schließen" onClick={() => setLiveNotice('')}><X size={15} /></button></div>}
+          {migrationNotice && <div role="status">{migrationNotice}<button type="button" aria-label="Hinweis schließen" onClick={() => setMigrationNotice(null)}><X size={15} /></button></div>}
+        </div>
+        <div className="workspace-undo" aria-label="Änderungen rückgängig machen">
             <button type="button" onClick={handleUndoLastGeometry} disabled={!lastGeometryUndo || isUndoingGeometry}
               aria-busy={isUndoingGeometry} title={lastGeometryUndo ? `Rückgängig: ${lastGeometryUndo.label}` : 'Noch keine Verlängerung zum Rückgängigmachen'}>
               <Undo2 size={15} /> {isUndoingGeometry ? 'Wird zurückgenommen …' : 'Verlängerung rückgängig'}
@@ -1233,167 +1257,22 @@ export const App: React.FC = () => {
             {lastAssignmentUndo && <button type="button" onClick={handleUndoLastAssignment} disabled={isUndoingAssignment} aria-busy={isUndoingAssignment}
               title={`Rückgängig: ${lastAssignmentUndo.label}`}><Undo2 size={15} /> {isUndoingAssignment ? 'Wird zurückgenommen …' : 'Zuweisung rückgängig'}</button>}
           </div>
-          <CapturePanel
-            streetSearchArea={streetSearchArea}
-            onPreviewGenerated={handlePreviewGenerated}
-            onClearPreview={handleClearPreview}
-            previewSections={previewSections}
-            onRemovePreviewSection={handleRemovePreviewSection}
-            focusedPreviewId={focusedPreviewId}
-            onFocusPreviewSection={setFocusedPreviewId}
-            onSavePreview={handleSavePreview}
-            isSaving={isSaving}
-            captureMode={captureMode}
-            setCaptureMode={setCaptureMode}
-            segmentPoints={segmentPoints}
-            setSegmentPoints={setSegmentPoints}
-          />
-        </div>
-
-        {/* The former technical database/network badge has been intentionally
-            removed from the workspace: planning actions are the priority. */}
-        {false && <div
-          className="no-print"
-          style={{
-            position: 'absolute',
-            top: 16,
-            left: 412,
-            zIndex: 900,
-            display: 'flex',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: 8,
-            background: 'var(--bg-panel)',
-            border: '1px solid var(--border-subtle)',
-            borderRadius: 8,
-            padding: '6px 12px',
-            boxShadow: 'var(--shadow-card)',
-            backdropFilter: 'blur(12px)',
-            fontSize: 12
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <span
-              style={{
-                width: 8,
-                height: 8,
-                borderRadius: '50%',
-                background: dbStatus?.online !== false ? '#10B981' : '#EF4444',
-                boxShadow: dbStatus?.online !== false ? '0 0 8px #10B981' : '0 0 8px #EF4444'
-              }}
-            />
-            <Database size={14} color="var(--accent-gold)" />
-            <span style={{ fontWeight: 600, color: 'var(--text-main)' }}>
-              SQLite Zentral
-            </span>
-            <span style={{ color: 'var(--text-muted)', fontSize: 11 }}>
-              ({sections.length} Abschnitte | {streets.length} Straßen)
-            </span>
-          </div>
-
-          <div style={{ width: 1, height: 16, background: 'var(--border-subtle)', margin: '0 4px' }} />
-
-          {lastAssignmentUndo && (
-            <button
-              onClick={handleUndoLastAssignment}
-              disabled={isUndoingAssignment}
-              title={`Rückgängig: ${lastAssignmentUndo.label}`}
-              style={{ border: '1px solid #F59E0B', background: 'rgba(245, 158, 11, 0.12)', color: 'var(--accent-gold)', borderRadius: 5, padding: '3px 7px', cursor: isUndoingAssignment ? 'wait' : 'pointer', opacity: isUndoingAssignment ? 0.65 : 1, display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 700 }}
-            >
-              <Undo2 size={13} /> {isUndoingAssignment ? 'Wird zurückgenommen …' : 'Rückgängig'}
-            </button>
-          )}
-
-          {/* Network URL for multi-PC access */}
-          {dbStatus?.networkIps && dbStatus.networkIps.length > 0 && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <Wifi size={13} color="#3B82F6" />
-              <span style={{ color: 'var(--text-muted)', fontSize: 11 }}>
-                Auf anderen PCs:
-              </span>
-              <code style={{ fontSize: 11, background: 'rgba(255,255,255,0.06)', padding: '2px 6px', borderRadius: 4, color: '#38BDF8' }}>
-                {window.location.origin}
-              </code>
-              <button
-                onClick={() => {
-                  navigator.clipboard.writeText(window.location.origin);
-                  setCopiedUrl(true);
-                  setTimeout(() => setCopiedUrl(false), 2000);
-                }}
-                title="Netzwerk-Link kopieren, um ihn auf anderem PC im Browser zu öffnen"
-                style={{
-                  background: 'transparent',
-                  border: 'none',
-                  color: copiedUrl ? '#10B981' : 'var(--text-muted)',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 3,
-                  fontSize: 11,
-                  padding: '2px 4px'
-                }}
-              >
-                {copiedUrl ? <Check size={12} /> : <Copy size={12} />}
-                {copiedUrl ? 'Kopiert!' : 'Kopieren'}
-              </button>
-            </div>
-          )}
-        </div>}
-
-        {/* Migration notice banner */}
-        {liveNotice && <div role="status" style={{ position: 'fixed', bottom: 18, left: '50%', transform: 'translateX(-50%)', zIndex: 2500, maxWidth: '90vw', background: 'var(--bg-secondary)', color: 'var(--text-main)', padding: '10px 16px', border: '1px solid var(--accent-gold)', borderRadius: 8 }} onClick={() => setLiveNotice('')}>{liveNotice}</div>}
-        {migrationNotice && (
-          <div
-            className="no-print"
-            style={{
-              position: 'absolute',
-              top: 56,
-              left: 412,
-              zIndex: 950,
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              background: '#065F46',
-              border: '1px solid #10B981',
-              color: '#ECFDF5',
-              padding: '6px 14px',
-              borderRadius: 6,
-              fontSize: 12,
-              boxShadow: '0 4px 12px rgba(0,0,0,0.3)'
-            }}
-          >
-            <Check size={14} color="#10B981" />
-            <span>{migrationNotice}</span>
-            <button
-              onClick={() => setMigrationNotice(null)}
-              style={{ background: 'transparent', border: 'none', color: '#ECFDF5', cursor: 'pointer', marginLeft: 8 }}
-            >
-              <X size={14} />
-            </button>
-          </div>
-        )}
-
+        <div className="workspace-content">
+        <div className="workspace-map">
         {/* Interactive Map */}
         <Suspense fallback={<div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: 'var(--text-muted)' }}>Karte wird geladen...</div>}>
           <MapComponent
+            controlsTarget={mapControlsTarget}
             sections={sections}
             previewSections={previewSections}
             helpers={helpers}
             selectedSectionId={selectedSectionId}
-            onSelectSection={setSelectedSectionId}
+            onSelectSection={handleSelectSection}
             focusSectionRequest={focusSectionRequest}
-            onUpdateSectionHelper={handleUpdateSectionHelper}
-            onUpdateSectionLightingSide={handleUpdateSectionLightingSide}
-            onUpdateSectionNotes={handleUpdateSectionNotes}
-            onMergeSections={handleMergeSections}
-            onDeleteSection={handleDeleteSection}
             extensionSectionId={extensionSectionId}
-            onStartExtension={(sectionId) => { setSelectedSectionId(sectionId); setSplitSectionId(null); setExtensionSectionId(sectionId); }}
-            onExtendToNearestSection={handleExtendToNearestSection}
             onExtensionTarget={handleExtendSection}
             onCancelExtension={() => setExtensionSectionId(null)}
             splitSectionId={splitSectionId}
-            onStartSplit={(sectionId) => { setSelectedSectionId(sectionId); setExtensionSectionId(null); setSplitSectionId(sectionId); }}
             onSplitTarget={handleSplitSectionAtPoint}
             onCancelSplit={() => setSplitSectionId(null)}
             activeStampHelperId={activeStampHelperId}
@@ -1401,10 +1280,6 @@ export const App: React.FC = () => {
             onStartAreaAssignment={handleStartAreaAssignment}
             onCompleteAreaAssignment={handleCompleteAreaAssignment}
             onCancelAreaAssignment={() => { setSegmentPoints([]); setCaptureMode('none'); }}
-            autoAdvanceStamp={autoAdvanceStamp}
-            onToggleAutoAdvanceStamp={setAutoAdvanceStamp}
-            onOpenAutoAssign={() => setIsAutoAssignOpen(true)}
-            onRemovePreviewSection={handleRemovePreviewSection}
             focusedPreviewId={focusedPreviewId}
             onFocusPreviewSection={setFocusedPreviewId}
             captureMode={captureMode}
@@ -1415,7 +1290,24 @@ export const App: React.FC = () => {
             mapboxToken={mapboxToken}
           />
         </Suspense>
+        </div>
+        {sections.find(section => section.id === selectedSectionId) && <SectionInspector
+          key={selectedSectionId}
+          section={sections.find(section => section.id === selectedSectionId)!}
+          sections={sections} helpers={helpers}
+          onClose={() => handleSelectSection(null)}
+          onUpdateSectionHelper={handleUpdateSectionHelper}
+          onUpdateSectionLightingSide={handleUpdateSectionLightingSide}
+          onUpdateSectionNotes={handleUpdateSectionNotes}
+          onMergeSections={handleMergeSections}
+          onDeleteSection={handleDeleteSection}
+          onStartExtension={id => { setSplitSectionId(null); setExtensionSectionId(id); setIsMobileSidebarOpen(false); }}
+          onExtendToNearestSection={handleExtendToNearestSection}
+          onStartSplit={id => { setExtensionSectionId(null); setSplitSectionId(id); setIsMobileSidebarOpen(false); }}
+        />}
+        </div>
       </main>
+      </div>
 
       {/* PRINT VIEW MODAL OVERLAY */}
       {isPrintOpen && (

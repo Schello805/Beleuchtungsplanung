@@ -122,6 +122,14 @@ Für E-Mails werden SMTP-Host, Port, Benutzer und Absender unter **Admin → Ein
 
 Für die echte Internetfreigabe zusätzlich einen Reverse Proxy mit HTTPS (z. B. Caddy oder Nginx) und eine Firewall einsetzen. Port 3000 sollte dabei nicht direkt aus dem Internet erreichbar sein.
 
+### Bedienung der Planungsoberfläche
+
+Alle Werkzeuge haben feste Plätze außerhalb der Karte. Oben finden sich Farbschema, Druck/PDF und das Benutzerkonto mit Einstellungen. Links stehen **Start**, **Erfassen**, **Abschnitte**, **Verteilen**, **Helfer** und **Prüfen** zur Verfügung. Unter **Erfassen** werden Straßen und Wege angelegt; unter **Abschnitte** werden vorhandene Strecken gesucht und kontrolliert. Eingaben in der Erfassung bleiben beim Bereichswechsel erhalten.
+
+Direkt über der Karte befinden sich Helferauswahl, Kartenansicht, Standort und Rückgängig. Ein Klick auf einen gespeicherten Abschnitt öffnet dessen festen Detailbereich: Helfer zuweisen, Straßenseite ändern, Notizen speichern sowie unter „Verlauf bearbeiten“ teilen, verlängern oder zusammenführen. Ungespeicherte Notizen werden beim Abschnittswechsel abgefragt. Während einer Zeichenaktion stehen Anleitung und Abbrechen ebenfalls über der Karte.
+
+Auf dem Smartphone öffnet **Planung** die Seitenleiste. **Zur Karte wechseln** schließt sie; bei einer Zeichenaktion wird sie automatisch geschlossen. Abschnittsdetails stehen unterhalb der Karte und lassen sich unabhängig scrollen.
+
 ### Automatische Aktualisierung
 
 Geöffnete Planungs- und Helferseiten erhalten Änderungen über Server-Sent Events. Zoom, Kartenausschnitt und die GPS-Anzeige bleiben erhalten. Während einer Bearbeitung werden fremde Aktualisierungen zurückgestellt. Veraltete Speicheranfragen werden vorsichtshalber bei zwischenzeitlichen Planänderungen mit einem Konflikthinweis abgelehnt; dann die Bearbeitung schließen, den aktualisierten Stand prüfen und erneut bearbeiten. Nach fremden Aktualisierungen wird die lokale Rückgängig-Historie verworfen, damit sie keine fremden Änderungen zurücksetzt.

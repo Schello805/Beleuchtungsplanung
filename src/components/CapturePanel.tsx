@@ -38,7 +38,6 @@ export const CapturePanel: React.FC<CapturePanelProps> = ({
   const [method, setMethod] = useState<'full_street' | 'batch' | 'segment' | 'custom_path' | 'point'>('full_street');
   const [lightingSides, setLightingSides] = useState<'left' | 'right' | 'both'>('both');
   const [latestStreetPreview, setLatestStreetPreview] = useState<{ name: string; method: string; chunkLength: number; minLength: number; totalLength: number } | null>(null);
-  const [isCollapsed, setIsCollapsed] = useState<boolean>(false);
 
   // Capture uses stable, coarse defaults. Fair length limits are deliberately
   // configured later in the dedicated redistribution workflow.
@@ -199,7 +198,7 @@ export const CapturePanel: React.FC<CapturePanelProps> = ({
   // Execute Batch Street Auto-Partitioning on N Participants
   const handleQueryBatchStreets = async () => {
     if (batchStreetList.length === 0) {
-      setErrorMessage('Bitte füge mindestens eine Straße zum Paket hinzu.');
+      setErrorMessage('Bitte fügen Sie mindestens eine Straße zum Paket hinzu.');
       return;
     }
 
@@ -478,70 +477,22 @@ export const CapturePanel: React.FC<CapturePanelProps> = ({
     return Array.from(map.entries());
   }, [previewSections]);
 
-  if (isCollapsed) {
-    return (
-      <div
-        className="glass-panel"
-        onClick={() => setIsCollapsed(false)}
-        style={{
-          padding: '8px 14px',
-          cursor: 'pointer',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          borderRadius: 'var(--radius-md)',
-          boxShadow: 'var(--shadow-md)',
-          border: '1px solid var(--border-subtle)',
-          background: 'var(--bg-card)',
-          marginBottom: 16
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Scissors size={16} color="var(--accent-gold)" />
-          <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-main)' }}>
-            Strecke erfassen & zerschneiden
-          </span>
-        </div>
-        <span style={{ fontSize: 11, color: 'var(--accent-gold)', fontWeight: 700 }}>
-          Ausklappen ▼
-        </span>
-      </div>
-    );
-  }
-
   return (
-    <div className="glass-panel" style={{ padding: 16, marginBottom: 16 }}>
+    <div className="glass-panel capture-panel" style={{ padding: 16, marginBottom: 16 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
         <h3 style={{ fontSize: 16, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8, color: 'var(--text-main)', margin: 0 }}>
           <Scissors size={18} color="var(--accent-gold)" />
-          Strecke erfassen & zerschneiden
+          Straßen & Wege erfassen
         </h3>
-        <button
-          type="button"
-          onClick={() => setIsCollapsed(true)}
-          title="Panel minimieren für volle Sicht auf die Karte"
-          style={{
-            background: 'var(--bg-secondary)',
-            border: '1px solid var(--border-subtle)',
-            color: 'var(--text-muted)',
-            fontSize: 11,
-            fontWeight: 600,
-            padding: '3px 8px',
-            borderRadius: 4,
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 4
-          }}
-        >
-          Minimieren ▲
-        </button>
+
       </div>
 
+      {captureMode === 'none' && ['segment', 'custom_path', 'point'].includes(method) && <button type="button" onClick={() => setCaptureMode(method as 'segment' | 'custom_path' | 'point')} style={{ width: '100%', minHeight: 42, marginBottom: 10, border: 0, borderRadius: 6, background: 'var(--accent-gold)', color: '#172033', fontWeight: 700, cursor: 'pointer' }}>Auf der Karte fortfahren</button>}
       {/* Method Tabs */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 4, marginBottom: 14 }}>
+      <div className="capture-methods" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, marginBottom: 14 }}>
         <button
           onClick={() => handleMethodChange('full_street')}
+          aria-pressed={method === 'full_street'}
           style={{
             padding: '7px 2px',
             fontSize: 11,
@@ -554,11 +505,12 @@ export const CapturePanel: React.FC<CapturePanelProps> = ({
             transition: 'all 0.15s ease'
           }}
         >
-          Ganze Str.
+          Eine Straße
         </button>
 
         <button
           onClick={() => handleMethodChange('batch')}
+          aria-pressed={method === 'batch'}
           style={{
             padding: '7px 2px',
             fontSize: 11,
@@ -571,11 +523,12 @@ export const CapturePanel: React.FC<CapturePanelProps> = ({
             transition: 'all 0.15s ease'
           }}
         >
-          Paket ({participantCount})
+          Mehrere Straßen
         </button>
 
         <button
           onClick={() => handleMethodChange('segment')}
+          aria-pressed={method === 'segment'}
           style={{
             padding: '7px 2px',
             fontSize: 11,
@@ -588,11 +541,12 @@ export const CapturePanel: React.FC<CapturePanelProps> = ({
             transition: 'all 0.15s ease'
           }}
         >
-          Teilstück
+          Teilstrecke
         </button>
 
         <button
           onClick={() => handleMethodChange('custom_path')}
+          aria-pressed={method === 'custom_path'}
           title="Weg, Brücke oder Platzrand frei auf der Karte zeichnen"
           style={{
             padding: '7px 2px', fontSize: 11, fontWeight: 700, borderRadius: 'var(--radius-sm)',
@@ -606,6 +560,7 @@ export const CapturePanel: React.FC<CapturePanelProps> = ({
 
         <button
           onClick={() => handleMethodChange('point')}
+          aria-pressed={method === 'point'}
           style={{
             padding: '7px 2px',
             fontSize: 11,
@@ -1232,7 +1187,7 @@ export const CapturePanel: React.FC<CapturePanelProps> = ({
           />
           <div style={{ padding: 10, borderRadius: 'var(--radius-sm)', background: 'rgba(168, 85, 247, .1)', border: '1px solid rgba(168, 85, 247, .3)', fontSize: 12, color: 'var(--text-main)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700, color: '#C084FC', marginBottom: 5 }}><Route size={15} /> Weg, Brücke oder Platzrand frei einzeichnen</div>
-            <div>Klicke die Punkte entlang des tatsächlichen Verlaufs an. Der violette Linienzug zeigt die Vorschau.</div>
+            <div>Klicken Sie die Punkte entlang des tatsächlichen Verlaufs an. Der violette Linienzug zeigt die Vorschau.</div>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', justifyContent: 'space-between', marginTop: 9 }}>
               <span style={{ color: segmentPoints.length >= 2 ? '#34D399' : 'var(--text-muted)', fontWeight: 600 }}>{segmentPoints.length} Punkt{segmentPoints.length === 1 ? '' : 'e'} gesetzt</span>
               <button type="button" onClick={() => { setSegmentPoints([]); onClearPreview(); }} disabled={!segmentPoints.length} style={{ fontSize: 11, background: 'transparent', border: '1px solid var(--border-subtle)', color: 'var(--text-muted)', padding: '4px 7px', borderRadius: 4, cursor: segmentPoints.length ? 'pointer' : 'not-allowed' }}>Zurücksetzen</button>
@@ -1277,7 +1232,7 @@ export const CapturePanel: React.FC<CapturePanelProps> = ({
               color: 'var(--text-main)'
             }}
           >
-            📍 <b>Klicke auf die Karte</b>, um den Punkt an der gewünschten Stelle zu platzieren. Er wird nicht zerschnitten (0 m).
+            📍 <b>Klicken Sie auf die Karte</b>, um den Punkt an der gewünschten Stelle zu platzieren. Er wird nicht zerschnitten (0 m).
           </div>
         </div>
       )}
@@ -1427,7 +1382,7 @@ export const CapturePanel: React.FC<CapturePanelProps> = ({
           <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 8, lineHeight: 1.35, display: 'flex', alignItems: 'flex-start', gap: 4 }}>
             <span>💡</span>
             <span>
-              Klicke bei ungewünschten Abschnitten auf <strong style={{ color: '#EF4444' }}>❌</strong>, um sie aus der Vorschau herauszunehmen. Mit <strong style={{ color: 'var(--accent-gold)' }}>📍</strong> zoomst du direkt auf den Abschnitt.
+              Klicken Sie bei ungewünschten Abschnitten auf <strong style={{ color: '#EF4444' }}>❌</strong>, um sie aus der Vorschau herauszunehmen. Mit <strong style={{ color: 'var(--accent-gold)' }}>📍</strong> zoomen Sie direkt auf den Abschnitt.
             </span>
           </div>
 
@@ -1453,7 +1408,7 @@ export const CapturePanel: React.FC<CapturePanelProps> = ({
                   <div
                     style={{ display: 'flex', alignItems: 'center', gap: 6, flex: 1, minWidth: 0, cursor: 'pointer' }}
                     onClick={() => onFocusPreviewSection?.(sec.id)}
-                    title="Klicken, um diesen Abschnitt auf der Karte heranzuzoomen"
+                    title="Klicken Sie, um diesen Abschnitt auf der Karte heranzuzoomen"
                   >
                     <span style={{ width: 10, height: 10, borderRadius: '50%', background: sec.color, flexShrink: 0 }} />
                     <span style={{ fontWeight: 600, color: 'var(--text-main)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -1487,7 +1442,7 @@ export const CapturePanel: React.FC<CapturePanelProps> = ({
                     <button
                       type="button"
                       onClick={() => onRemovePreviewSection(sec.id)}
-                      title="Diesen Abschnitt aus der Vorschau entfernen (raus-xen)"
+                      title="Diesen Abschnitt aus der Vorschau entfernen"
                       style={{
                         background: 'rgba(239, 68, 68, 0.1)',
                         border: '1px solid rgba(239, 68, 68, 0.25)',
